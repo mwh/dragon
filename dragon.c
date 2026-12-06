@@ -24,6 +24,7 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include <string.h>
+#include <getopt.h>
 
 #define VERSION "1.2.0"
 
@@ -54,6 +55,9 @@ bool print_path = false;
 bool icons_only = false;
 int name_style = 0; // 0: relative 1: basename 2: absolute
 bool always_on_top = false;
+
+static int help_flag = 0;
+static int version_flag = 0;
 
 static char *stdin_files;
 
@@ -521,86 +525,123 @@ int main (int argc, char **argv) {
     bool from_stdin = false;
     stdin_files = malloc(BUFSIZ * 2);
     progname = argv[0];
-    for (int i=1; i<argc; i++) {
-        if (strcmp(argv[i], "--help") == 0) {
-            mode = MODE_HELP;
-            printf("dragon - lightweight DnD source/target\n");
-            printf("Usage: %s [OPTION] [FILENAME]\n", progname);
-            printf("  --and-exit,    -x  exit after a single completed drop\n");
-            printf("  --target,      -t  act as a target instead of source\n");
-            printf("  --keep,        -k  with --target, keep files to drag out\n");
-            printf("  --print-path,  -p  with --target, print file paths"
-                    " instead of URIs\n");
-            printf("  --all,         -a  drag all files at once\n");
-            printf("  --all-compact, -A  drag all files at once, only displaying"
-                    " the number of files\n");
-            printf("  --icon-only,   -i  only show icons in drag-and-drop"
-                    " windows\n");
-            printf("  --name-only,   -f  only show the file's basename and"
-                   " not the full path\n");
-            printf("  --on-top,      -T  make window always-on-top\n");
-            printf("  --stdin,       -I  read input from stdin\n");
-            printf("  --thumb-size,  -s  set thumbnail size (default 96)\n");
-            printf("  --verbose,     -v  be verbose\n");
-            printf("  --help            show help\n");
-            printf("  --version         show version details\n");
-            exit(0);
-        } else if (strcmp(argv[i], "--version") == 0) {
-            mode = MODE_VERSION;
-            puts("dragon " VERSION);
-            puts("Copyright (C) 2014-2022 Michael Homer and contributors");
-            puts("This program comes with ABSOLUTELY NO WARRANTY.");
-            puts("See the source for copying conditions.");
-            exit(0);
-        } else if (strcmp(argv[i], "-v") == 0
-                || strcmp(argv[i], "--verbose") == 0) {
-            verbose = true;
-        } else if (strcmp(argv[i], "-t") == 0
-                || strcmp(argv[i], "--target") == 0) {
-            mode = MODE_TARGET;
-        } else if (strcmp(argv[i], "-x") == 0
-                || strcmp(argv[i], "--and-exit") == 0) {
-            and_exit = true;
-        } else if (strcmp(argv[i], "-k") == 0
-                || strcmp(argv[i], "--keep") == 0) {
-            keep = true;
-        } else if (strcmp(argv[i], "-p") == 0
-                || strcmp(argv[i], "--print-path") == 0) {
-            print_path = true;
-        } else if (strcmp(argv[i], "-a") == 0
-                || strcmp(argv[i], "--all") == 0) {
-            drag_all = true;
-        } else if (strcmp(argv[i], "-A") == 0
-                || strcmp(argv[i], "--all-compact") == 0) {
-            drag_all = true;
-            all_compact = true;
-        } else if (strcmp(argv[i], "-i") == 0
-                || strcmp(argv[i], "--icon-only") == 0) {
-            icons_only = true;
-        } else if (strcmp(argv[i], "-f") == 0
-                || strcmp(argv[i], "--name-only") == 0) {
-            name_style = 1;
-        } else if (strcmp(argv[i], "-F") == 0
-                || strcmp(argv[i], "--full-path") == 0) {
-            name_style = 2;
-        } else if (strcmp(argv[i], "-T") == 0
-                || strcmp(argv[i], "--on-top") == 0) {
-            always_on_top = true;
-        } else if (strcmp(argv[i], "-I") == 0
-                || strcmp(argv[i], "--stdin") == 0) {
-            from_stdin = true;
-        } else if (strcmp(argv[i], "-s") == 0
-                || strcmp(argv[i], "--thumb-size") == 0) {
-            if (argv[++i] == NULL || (thumb_size = atoi(argv[i])) <= 0) {
-                fprintf(stderr, "%s: error: bad argument for %s `%s'.\n",
-                        progname, argv[i-1], argv[i]);
-                exit(1);
-            }
-            argv[i][0] = '\0';
-        } else if (argv[i][0] == '-') {
-            fprintf(stderr, "%s: error: unknown option `%s'.\n",
-                    progname, argv[i]);
+    int c;
+    while (1)
+    {
+        static struct option long_options[] = {
+            {"help",            no_argument, &help_flag, 1},
+            {"version",         no_argument, &version_flag, 1},
+            {"and-exit",        no_argument, 0, 'x'},
+            {"target",          no_argument, 0, 't'},
+            {"keep",            no_argument, 0, 'k'},
+            {"print-path",      no_argument, 0, 'p'},
+            {"all",             no_argument, 0, 'a'},
+            {"all-compact",     no_argument, 0, 'A'},
+            {"icon-only",       no_argument, 0, 'i'},
+            {"name-only",       no_argument, 0, 'f'},
+            {"full-path",       no_argument, 0, 'F'}, // TODO document this isn --help and man1
+            {"on-top",          no_argument, 0, 'T'},
+            {"stdin",           no_argument, 0, 'I'},
+            {"thumb-size",      required_argument, 0, 's'},
+            {"verbose",         no_argument, 0, 'v'},
+            {0, 0, 0, 0}
+        };
+        int option_index = 0;
+        c = getopt_long(argc, argv, "xtkpaAifFTIs:v", long_options, &option_index);
+        if (c == -1)
+            break;
+        switch (c)
+        {
+            case 0:
+                if (long_options[option_index].flag != 0)
+                    break;
+                printf("option %s", long_options[option_index].name);
+                if (optarg)
+                    printf(" with arg %s", optarg);
+                printf("\n");
+                break;
+            case 'x':
+                and_exit = true;
+                break;
+            case 't':
+                mode = MODE_TARGET;
+                break;
+            case 'k':
+                keep = true;
+                break;
+            case 'p':
+                print_path = true;
+                break;
+            case 'a':
+                drag_all = true;
+                break;
+            case 'A':
+                drag_all = true;
+                all_compact = true;
+                break;
+            case 'i':
+                icons_only = true;
+                break;
+            case 'f':
+                name_style = 1;
+                break;
+            case 'F':
+                name_style = 2;
+                break;
+            case 'T':
+                always_on_top = true;
+                break;
+            case 'I':
+                from_stdin = true;
+                break;
+            case 's':
+                if ((thumb_size = atoi(optarg)) <= 0) {
+                    fprintf(stderr, "%s: error: bad argument for %s `%s'.\n",
+                            progname, "thumb-size", optarg);
+                    exit(1);
+                }
+                break;
+            case 'v':
+                verbose = true;
+                break;
+            case '?':
+                /* getopt_long already printed an error message */
+                break;
+            default:
+                abort();
         }
+    }
+    if (help_flag) {
+        mode = MODE_HELP;
+        printf("dragon - lightweight DnD source/target\n");
+        printf("Usage: %s [OPTION] [FILENAME]\n", progname);
+        printf("  --and-exit,    -x  exit after a single completed drop\n");
+        printf("  --target,      -t  act as a target instead of source\n");
+        printf("  --keep,        -k  with --target, keep files to drag out\n");
+        printf("  --print-path,  -p  with --target, print file paths"
+                " instead of URIs\n");
+        printf("  --all,         -a  drag all files at once\n");
+        printf("  --all-compact, -A  drag all files at once, only displaying"
+                " the number of files\n");
+        printf("  --icon-only,   -i  only show icons in drag-and-drop"
+                " windows\n");
+        printf("  --name-only,   -f  only show the file's basename and"
+               " not the full path\n");
+        printf("  --full-path,   -F  show each file's absolute path\n");
+        printf("  --on-top,      -T  make window always-on-top\n");
+        printf("  --stdin,       -I  read input from stdin\n");
+        printf("  --thumb-size,  -s  set thumbnail size (default 96)\n");
+        printf("  --verbose,     -v  be verbose\n");
+        printf("  --help            show help\n");
+        printf("  --version         show version details\n");
+        exit(0);
+    } else if (version_flag) {
+        mode = MODE_VERSION;
+        puts("dragon " VERSION);
+        puts("Copyright (C) 2014-2022 Michael Homer and contributors");
+        puts("This program comes with ABSOLUTELY NO WARRANTY.");
+        puts("See the source for copying conditions.");
+        exit(0);
     }
     setvbuf(stdout, NULL, _IOLBF, BUFSIZ);
 
@@ -658,9 +699,8 @@ int main (int argc, char **argv) {
     else if (drag_all)
         uri_collection = malloc(sizeof(char*) * ((argc > MAX_SIZE ? argc : MAX_SIZE) + 1));
 
-    for (int i=1; i<argc; i++) {
-        if (argv[i][0] != '-' && argv[i][0] != '\0')
-           make_btn(argv[i]);
+    while (optind < argc) {
+        make_btn(argv[optind++]);
     }
     if (from_stdin)
         readstdin();
